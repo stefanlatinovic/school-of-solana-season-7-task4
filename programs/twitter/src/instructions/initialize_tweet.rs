@@ -21,15 +21,40 @@ pub fn initialize_tweet(
     topic: String,
     content: String,
 ) -> Result<()> {
-    // TODO: Implement initialize tweet functionality
-    todo!()
+    // Check if topic is shorter than the maximum allowed length
+    require!(topic.len() <= TOPIC_LENGTH, TwitterError::TopicTooLong);
+    // Check if content is shorter than the maximum allowed length
+    require!(
+        content.len() <= CONTENT_LENGTH,
+        TwitterError::ContentTooLong
+    );
+
+    let tweet = &mut ctx.accounts.tweet;
+
+    // Initialize tweet fields
+    tweet.topic = topic;
+    tweet.content = content;
+    tweet.tweet_author = ctx.accounts.tweet_authority.key();
+    tweet.likes = 0;
+    tweet.dislikes = 0;
+    tweet.bump = ctx.bumps.tweet;
+
+    Ok(())
 }
 
 #[derive(Accounts)]
 #[instruction(topic: String)]
 pub struct InitializeTweet<'info> {
-    // TODO: Add required account constraints
+    #[account(mut)]
     pub tweet_authority: Signer<'info>,
+    #[account(
+        init,
+        payer = tweet_authority,
+        // space = discriminant + account size
+        space = 8 + Tweet::INIT_SPACE,
+        seeds = [topic.as_bytes(), TWEET_SEED.as_bytes(), tweet_authority.key().as_ref()],
+        bump
+    )]
     pub tweet: Account<'info, Tweet>,
     pub system_program: Program<'info, System>,
 }
